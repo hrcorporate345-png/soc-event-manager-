@@ -5,9 +5,9 @@ import io
 
 st.set_page_config(page_title="SOC Event Manager", page_icon="🛡️", layout="wide")
 st.title("🛡️ SOC XML Event Manager")
-st.caption("XML security logs parse karke events analyze karo — SOC training project")
+st.caption("Analyze events by parsing the security logs — SOC training project")
 
-uploaded = st.file_uploader("XML event log upload karo", type=["xml"])
+uploaded = st.file_uploader("Upload the XML event log.", type=["xml"])
 
 def parse_xml(raw_bytes):
     root = ET.fromstring(raw_bytes)
@@ -53,5 +53,5 @@ else:
     # Demo data fallback
     with open("sample_events.xml", "rb") as f:
         df = parse_xml(f.read())
-    st.info("Sample data dikhaya ja raha hai — apni XML upload karke real logs analyze karo.")
+    st.info("Sample data is being displayed — upload your own logs to analyze real data.")
     st.dataframe(df, use_container_width=True)
