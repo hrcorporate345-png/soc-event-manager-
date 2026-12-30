@@ -1,0 +1,7 @@
+.env
+secrets.toml
+*.key
+__pycache__/
+.venv/
+*.log
+real_events*.xml   # real/customer logs kabhi commit mat karo
