@@ -1,1 +1,1 @@
-# soc-event-manager-
+# soc-event-manager
