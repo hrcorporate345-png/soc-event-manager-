@@ -37,6 +37,7 @@ SAMPLE_XML = b"""<events>
   </event>
 </events>"""
 
+
 def parse_xml(raw_bytes):
     """Custom <events><event> XML parse karta hai."""
     root = ET.fromstring(raw_bytes)
@@ -51,6 +52,7 @@ def parse_xml(raw_bytes):
             "source_ip": ev.findtext("source_ip", ""),
         })
     return pd.DataFrame(rows)
+
 
 # ---------- Data load ----------
 if uploaded:
