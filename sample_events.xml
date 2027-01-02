@@ -1,3 +1,18 @@
-git add sample_events.xml
-git commit -m "add sample data"
-git push
+<events>
+  <event>
+    <timestamp>2026-12-29 09:14:22</timestamp>
+    <host>WEB-SRV-01</host>
+    <event_id>4625</event_id>
+    <description>Failed logon attempt</description>
+    <severity>High</severity>
+    <source_ip>203.0.113.45</source_ip>
+  </event>
+  <event>
+    <timestamp>2026-12-29 09:16:40</timestamp>
+    <host>WEB-SRV-01</host>
+    <event_id>4688</event_id>
+    <description>New process created: powershell.exe -enc</description>
+    <severity>Critical</severity>
+    <source_ip>203.0.113.45</source_ip>
+  </event>
+</events>
