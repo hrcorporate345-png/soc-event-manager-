@@ -33,7 +33,7 @@ if "events" not in st.session_state:
 
 # ---------------- UI ----------------
 st.title("🛡️ SOC Event Manager")
-st.caption("Security events track karne ke liye simple manager")
+st.caption("A simple manager for tracking security events")
 
 tab1, tab2, tab3 = st.tabs(["➕ Add Event", "📋 Events", "📊 Stats"])
 
@@ -53,7 +53,7 @@ with tab1:
 
         if submitted:
             if not title.strip():
-                st.error("Title required hai.")
+                st.error("Title is required.")
             else:
                 st.session_state.events.append(
                     {
@@ -69,19 +69,19 @@ with tab1:
                     }
                 )
                 save_events(st.session_state.events)
-                st.success("Event add ho gaya!")
+                st.success("Event added successfully!")
 
 with tab2:
     if not st.session_state.events:
-        st.info("Koi event nahi hai. Pehla event add karo.")
+        st.info("No events yet. Add your first event.")
     else:
         df = pd.DataFrame(st.session_state.events)
         # Filters
         col1, col2 = st.columns(2)
         with col1:
-            f_sev = st.multiselect("Severity filter", ["Low", "Medium", "High", "Critical"])
+            f_sev = st.multiselect("Filter by Severity", ["Low", "Medium", "High", "Critical"])
         with col2:
-            f_status = st.multiselect("Status filter", ["Open", "Investigating", "Resolved"])
+            f_status = st.multiselect("Filter by Status", ["Open", "Investigating", "Resolved"])
         if f_sev:
             df = df[df["severity"].isin(f_sev)]
         if f_status:
@@ -90,7 +90,7 @@ with tab2:
 
         # Delete
         del_id = st.number_input(
-            "Delete karne ke liye Event ID daalo", min_value=1,
+            "Enter Event ID to delete", min_value=1,
             max_value=max(e["id"] for e in st.session_state.events), step=1,
         )
         if st.button("🗑️ Delete Event"):
@@ -111,4 +111,4 @@ with tab3:
         st.subheader("Status Distribution")
         st.bar_chart(df["status"].value_counts())
     else:
-        st.info("Stats ke liye pehle events add karo.")
+        st.info("Add some events first to see stats.")
