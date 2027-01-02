@@ -1,109 +1,114 @@
-import streamlit as st
-import xml.etree.ElementTree as ET
+import json
+import os
+from datetime import datetime, date
+
 import pandas as pd
-import io
+import streamlit as st
+
+DATA_FILE = "events.json"
 
 st.set_page_config(page_title="SOC Event Manager", page_icon="🛡️", layout="wide")
-st.title("🛡️ SOC XML Event Manager")
-st.caption("Analyze events by parsing the security logs — SOC training project")
-
-uploaded = st.file_uploader("Upload the XML event log.", type=["xml"])
-
-# Embedded sample data — repo me file ki zaroorat nahi, cloud pe crash nahi hoga
-SAMPLE_XML = b"""<events>
-  <event>
-    <timestamp>2026-12-29 09:14:22</timestamp>
-    <host>WEB-SRV-01</host>
-    <event_id>4625</event_id>
-    <description>Failed logon attempt</description>
-    <severity>High</severity>
-    <source_ip>203.0.113.45</source_ip>
-  </event>
-  <event>
-    <timestamp>2026-12-29 09:15:01</timestamp>
-    <host>DC-02</host>
-    <event_id>4624</event_id>
-    <description>Successful logon</description>
-    <severity>Low</severity>
-    <source_ip>10.0.0.15</source_ip>
-  </event>
-  <event>
-    <timestamp>2026-12-29 09:16:40</timestamp>
-    <host>WEB-SRV-01</host>
-    <event_id>4688</event_id>
-    <description>New process created: powershell.exe -enc</description>
-    <severity>Critical</severity>
-    <source_ip>203.0.113.45</source_ip>
-  </event>
-</events>"""
 
 
-def parse_xml(raw_bytes):
-    """Custom <events><event> XML parse karta hai."""
-    root = ET.fromstring(raw_bytes)
-    rows = []
-    for ev in root.findall("event"):
-        rows.append({
-            "timestamp": ev.findtext("timestamp", ""),
-            "host": ev.findtext("host", ""),
-            "event_id": ev.findtext("event_id", ""),
-            "description": ev.findtext("description", ""),
-            "severity": ev.findtext("severity", "Unknown"),
-            "source_ip": ev.findtext("source_ip", ""),
-        })
-    return pd.DataFrame(rows)
+# ---------------- Data helpers ----------------
+def load_events():
+    if os.path.exists(DATA_FILE):
+        try:
+            with open(DATA_FILE, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except (json.JSONDecodeError, OSError):
+            return []
+    return []
 
 
-# ---------- Data load ----------
-if uploaded:
-    try:
-        df = parse_xml(uploaded.getvalue())
-    except ET.ParseError as e:
-        st.error(f"Invalid XML: {e}")
-        st.stop()
-else:
-    df = parse_xml(SAMPLE_XML)
-    st.info("Sample data is being displayed — upload your own logs to analyze real data.")
+def save_events(events):
+    with open(DATA_FILE, "w", encoding="utf-8") as f:
+        json.dump(events, f, indent=2, ensure_ascii=False)
 
-# ---------- Events table ----------
-st.subheader("📋 Events")
-sev_color = {"Critical": "🔴", "High": "🟠", "Medium": "🟡", "Low": "🟢"}
-df["severity"] = df["severity"].apply(lambda s: f"{sev_color.get(s, '⚪')} {s}")
-st.dataframe(df, use_container_width=True)
 
-# ---------- Severity chart ----------
-st.subheader("📊 Severity Breakdown")
-counts = df["severity"].value_counts()
-st.bar_chart(counts)
+# ---------------- Init ----------------
+if "events" not in st.session_state:
+    st.session_state.events = load_events()
 
-# ---------- High/Critical highlight ----------
-critical = df[df["severity"].str.contains("Critical|High")]
-if not critical.empty:
-    st.error(f"⚠️ {len(critical)} High/Critical events mile — triage karo!")
-    with st.expander("High/Critical events detail"):
-        st.dataframe(critical, use_container_width=True)
 
-# ---------- Correlation rule (L2-lite) ----------
-st.subheader("🔗 Correlation: Brute-Force → Execution")
-df["event_id"] = df["event_id"].astype(str)
-fails = df[df["event_id"] == "4625"]
-execs = df[df["event_id"] == "4688"]
+# ---------------- UI ----------------
+st.title("🛡️ SOC Event Manager")
+st.caption("Security events track karne ke liye simple manager")
 
-found = False
-for ip in fails["source_ip"].dropna().unique():
-    n_fails = (fails["source_ip"] == ip).sum()
-    follow = execs[execs["source_ip"] == ip]
-    if n_fails >= 3 and not follow.empty:
-        st.error(f"🚨 IP {ip}: {n_fails} failed logons ke BAAD process execution "
-                 f"({len(follow)}x 4688) — escalate karo!")
-        found = True
-    elif n_fails >= 3:
-        st.warning(f"⚠️ IP {ip}: {n_fails} failed logons — brute-force ho sakta hai")
-        found = True
-if not found:
-    st.success("✅ Koi suspicious pattern detect nahi hua is dataset me.")
+tab1, tab2, tab3 = st.tabs(["➕ Add Event", "📋 Events", "📊 Stats"])
 
-# ---------- CSV export ----------
-buf = io.StringIO()
-df.to_csv(buf, index=False)
-st.download_button("⬇️ Export CSV", buf.getvalue(), "events.csv", "text/csv")
+with tab1:
+    with st.form("add_event", clear_on_submit=True):
+        col1, col2 = st.columns(2)
+        with col1:
+            title = st.text_input("Event Title *")
+            severity = st.selectbox("Severity", ["Low", "Medium", "High", "Critical"])
+            status = st.selectbox("Status", ["Open", "Investigating", "Resolved"])
+        with col2:
+            event_date = st.date_input("Date", value=date.today())
+            source_ip = st.text_input("Source IP")
+            assigned = st.text_input("Assigned To")
+        description = st.text_area("Description")
+        submitted = st.form_submit_button("Add Event", type="primary")
+
+        if submitted:
+            if not title.strip():
+                st.error("Title required hai.")
+            else:
+                st.session_state.events.append(
+                    {
+                        "id": len(st.session_state.events) + 1,
+                        "title": title.strip(),
+                        "severity": severity,
+                        "status": status,
+                        "date": str(event_date),
+                        "source_ip": source_ip.strip(),
+                        "assigned": assigned.strip(),
+                        "description": description.strip(),
+                        "created": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                    }
+                )
+                save_events(st.session_state.events)
+                st.success("Event add ho gaya!")
+
+with tab2:
+    if not st.session_state.events:
+        st.info("Koi event nahi hai. Pehla event add karo.")
+    else:
+        df = pd.DataFrame(st.session_state.events)
+        # Filters
+        col1, col2 = st.columns(2)
+        with col1:
+            f_sev = st.multiselect("Severity filter", ["Low", "Medium", "High", "Critical"])
+        with col2:
+            f_status = st.multiselect("Status filter", ["Open", "Investigating", "Resolved"])
+        if f_sev:
+            df = df[df["severity"].isin(f_sev)]
+        if f_status:
+            df = df[df["status"].isin(f_status)]
+        st.dataframe(df, use_container_width=True)
+
+        # Delete
+        del_id = st.number_input(
+            "Delete karne ke liye Event ID daalo", min_value=1,
+            max_value=max(e["id"] for e in st.session_state.events), step=1,
+        )
+        if st.button("🗑️ Delete Event"):
+            st.session_state.events = [e for e in st.session_state.events if e["id"] != del_id]
+            save_events(st.session_state.events)
+            st.rerun()
+
+with tab3:
+    if st.session_state.events:
+        df = pd.DataFrame(st.session_state.events)
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric("Total Events", len(df))
+        c2.metric("Open", len(df[df["status"] == "Open"]))
+        c3.metric("Critical", len(df[df["severity"] == "Critical"]))
+        c4.metric("Resolved", len(df[df["status"] == "Resolved"]))
+        st.subheader("Severity Distribution")
+        st.bar_chart(df["severity"].value_counts())
+        st.subheader("Status Distribution")
+        st.bar_chart(df["status"].value_counts())
+    else:
+        st.info("Stats ke liye pehle events add karo.")
